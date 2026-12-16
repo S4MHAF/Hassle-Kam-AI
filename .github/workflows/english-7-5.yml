@@ -1,0 +1,64 @@
+name: Build English APK 7.5
+
+on:
+  push:
+    paths: ['.github/workflows/english-7-5.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get upstream 7.5 source
+        run: |
+          git clone --branch v7.5-71 --depth 1 "https://github.com/minhdat5122010-dev/XPAN-MODE..git" up
+          test "$(git -C up rev-parse HEAD)" = d158322b428c8e1bef905fd8cd812936614431a5
+          unzip -q up/Xpan-Mode.zip -d src
+      - name: Finish English translation
+        working-directory: src/Xpan-Mode
+        run: |
+          cat > /tmp/en.py <<'PYEND'
+          B = 'app/src/main/java/com/xpanmode/app/'
+          for name, a, b in [
+              ('Prefs.kt', 'getInt("lang", 0)', 'getInt("lang", 2)'),
+              ('Settings.kt', 'done.text = "Xong"', 'done.text = tr("Xong")'),
+              ('Settings.kt', '"NGÔN NGỮ / LANGUAGE"', '"LANGUAGE"'),
+              ('Settings.kt', '"Nhà phát triển Đỗ Đạt', '"Developer: Đỗ Đạt'),
+              ('HassleWidgets.kt', 'Chạm để chụp ảnh XPAN đầu tiên', 'Tap to take your first XPAN photo'),
+              ('Burst.kt', 'ảnh quá nhỏ', 'photo is too small'),
+              ('Burst.kt', 'không đọc được khung', 'could not read the frame'),
+              ('Burst.kt', 'khung lệch kích thước', 'frame size mismatch'),
+              ('Lut.kt', 'LutStore chưa khởi tạo', 'LutStore not initialised'),
+              ('MultiFrame.kt', 'không giải mã được khung chuẩn', 'could not decode the reference frame'),
+          ]:
+              t = open(B + name, encoding='utf8').read()
+              assert a in t, (name, a)
+              open(B + name, 'w', encoding='utf8').write(t.replace(a, b))
+              print('ok', name, b)
+          PYEND
+          python3 /tmp/en.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build release APK
+        working-directory: src/Xpan-Mode
+        run: gradle assembleRelease --no-daemon
+      - name: Rename and check APK
+        run: |
+          cp src/Xpan-Mode/app/build/outputs/apk/release/*.apk Hassle-Kam-7.5-English.apk
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/aapt" dump badging Hassle-Kam-7.5-English.apk | head -1
+          "$BT/apksigner" verify --print-certs Hassle-Kam-7.5-English.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hassle-Kam-7.5-English
+          path: Hassle-Kam-7.5-English.apk
