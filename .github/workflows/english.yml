@@ -1,0 +1,119 @@
+name: Build English APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply English translation
+        run: |
+          cat > /tmp/en.py <<'PYEND'
+          B = 'app/src/main/java/com/xpanmode/app/'
+          def edit(name, pairs):
+              p = B + name
+              t = open(p, encoding='utf8').read()
+              for a, b in pairs:
+                  assert a in t, (name, a)
+                  t = t.replace(a, b)
+              open(p, 'w', encoding='utf8').write(t)
+          def wrap(s):
+              return ('"' + s + '"', 'tr("' + s + '")')
+          edit('Settings.kt', [wrap('Xong'), wrap('NGÔN NGỮ / LANGUAGE'), ('curAi.shortVi', 'tr(curAi.shortVi)')])
+          edit('MainActivity.kt', [
+              ('aiLvl.titleVi', 'tr(aiLvl.titleVi)'), ('next.titleVi', 'tr(next.titleVi)'), wrap('Chia 3 · 3×3'),
+              ('"Xử lý ${bgProgressPct}%', '"${tr("Xử lý")} ${bgProgressPct}%'),
+              ('"Xử lý · $bgQueueCount"', '"${tr("Xử lý")} · $bgQueueCount"')])
+          edit('LensRepository.kt', [
+              ('"qua camera logic ${l.parentId}"', 'tr("qua camera logic {0}", l.parentId)'),
+              ('"qua zoom camera ${fallbackBackId()}"', 'tr("qua zoom camera {0}", fallbackBackId())'),
+              ('"$label (qua ID $targetId)"', 'tr("{0} (qua ID {1})", label, targetId)')])
+          edit('Lut.kt', [wrap('LutStore chưa khởi tạo')])
+          edit('PhotoProcessor.kt', [
+              wrap('(không có mô tả)'),
+              ('"Xử lý fallback ($err)"', 'tr("Xử lý fallback ({0})", err)'),
+              ('"Xử lý xong (${AiEnhancerHolder.lastBackend}) · ${bmp.width}×${bmp.height} · ${dtSec}s"',
+               'tr("Xử lý xong ({0}) · {1}×{2} · {3}s", AiEnhancerHolder.lastBackend, bmp.width, bmp.height, dtSec)'),
+              ('"Lỗi xử lý: ${errText(t)}"', 'tr("Lỗi xử lý: {0}", errText(t))')])
+          edit('ai/AiBackgroundService.kt', [
+              ('package com.xpanmode.app.ai\n', 'package com.xpanmode.app.ai\n\nimport com.xpanmode.app.tr\n'),
+              ('"Đang khử nhiễu & tối ưu đen sâu: $pct% (còn $pending ảnh)..."',
+               'tr("Đang khử nhiễu & tối ưu đen sâu: {0}% (còn {1} ảnh)...", pct, pending)'),
+              ('"Còn $pending ảnh đang xử lý..."', 'tr("Còn {0} ảnh đang xử lý...", pending)'),
+              wrap('Hassle Kam đang xử lý ảnh ngầm'),
+              wrap('Xử lý ảnh và AI khử nhiễu ngầm sau khi chụp')])
+          WORDS = '''
+          Xong=Done
+          AI Mịn & Nét=AI Denoise & Sharpen
+          AI Mịn & Nét: {0}=AI Denoise & Sharpen: {0}
+          AI làm mịn & tăng nét (Offline)=AI denoise & sharpen (Offline)
+          4 mức: Tắt / AI Nhẹ (65% Neural) / AI Mạnh (100% Neural AI 2x tái tạo nét & khử nhiễu chạy ngầm) / ColorOS (AI gốc máy).=4 levels: Off / Light (65% Neural) / Deep (100% Neural AI, 2x detail rebuild & denoise in the background) / ColorOS (the phone's own AI).
+          Khử nhiễu Nhẹ=Light denoise
+          Nhẹ=Light
+          Khử nhiễu & Đen sâu=Denoise & deep blacks
+          Sâu=Deep
+          ColorOS (AI gốc máy)=ColorOS (phone's own AI)
+          NGÔN NGỮ / LANGUAGE=LANGUAGE
+          Chia 3 · 3×3=Thirds · 3×3
+          Xử lý=Processing
+          Xử lý fallback ({0})=Fallback processing ({0})
+          Xử lý xong ({0}) · {1}×{2} · {3}s=Done ({0}) · {1}×{2} · {3}s
+          Lỗi xử lý: {0}=Processing error: {0}
+          (không có mô tả)=(no description)
+          Đang khử nhiễu & tối ưu đen sâu: {0}% (còn {1} ảnh)...=Denoising & deepening blacks: {0}% ({1} left)...
+          Còn {0} ảnh đang xử lý...=Photos still processing: {0}
+          Hassle Kam đang xử lý ảnh ngầm=Hassle Kam is processing photos in the background
+          Xử lý ảnh và AI khử nhiễu ngầm sau khi chụp=Background photo processing and AI denoise after shooting
+          Yêu cầu Android 12+=Requires Android 12+
+          không hỗ trợ=not supported
+          không mở cho app ngoài=not available to third-party apps
+          qua camera logic {0}=via logical camera {0}
+          qua zoom camera {0}=via zoom on camera {0}
+          {0} (qua ID {1})={0} (via ID {1})
+          LutStore chưa khởi tạo=LutStore not initialised
+          Ống kính này không mở ColorOS Extension — dùng bộ khử nhiễu của app=This lens doesn't support ColorOS Extension — using the app's own denoiser
+          ColorOS Extension không khả dụng trên ống kính này — đang chuyển sang AI Đa khung=ColorOS Extension isn't available on this lens — switching to multi-frame AI
+          ColorOS Extension không trả ảnh — thử chọn mức AI: Mạnh=ColorOS Extension returned no photo — try AI level: Deep
+          Không đọc được ảnh từ ColorOS Extension=Couldn't read the photo from ColorOS Extension
+          ColorOS Extension quá giờ chờ=ColorOS Extension timed out
+          ColorOS Extension chụp thất bại=ColorOS Extension capture failed
+          Lỗi chụp Extension ({0})=Extension capture error ({0})
+          Lỗi xem trước Extension ({0})=Extension preview error ({0})
+          ColorOS không cho mở Extension=ColorOS doesn't allow opening the Extension
+          Lỗi phiên Extension ({0})=Extension session error ({0})
+          '''
+          rows = ''
+          for line in WORDS.strip().split('\n'):
+              k, v = line.strip().split('=', 1)
+              rows += '        "' + k + '" to "' + v + '",\n'
+          edit('I18n.kt', [('hashMapOf(\n', 'hashMapOf(\n' + rows)])
+          PYEND
+          python3 /tmp/en.py
+          git diff --stat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android SDK 34
+        run: |
+          SDKMGR="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" 'platforms;android-34' 'build-tools;34.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Run unit tests & build release APK
+        run: gradle testDebugUnitTest assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk Hassle-Kam-v6.0-clean-English.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hassle-Kam-English-apk
+          path: Hassle-Kam-v6.0-clean-English.apk
